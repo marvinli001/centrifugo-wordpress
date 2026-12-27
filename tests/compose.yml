@@ -1,0 +1,47 @@
+x-wp: &wp
+  WORDPRESS_DB_HOST: mysql
+  WORDPRESS_DB_USER: wordpress
+  WORDPRESS_DB_PASSWORD: disposable
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_CONFIG_EXTRA: |
+    define('WP_CHAT_SECRET', '${WP_CHAT_SECRET:?}');
+    define('WP_CHAT_URL', 'http://127.0.0.1:8000');
+services:
+  mysql:
+    image: mariadb:11
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: 1
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: disposable
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 30
+  pg:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: disposable
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+  wp:
+    image: wordpress:php8.3-apache
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment: *wp
+    ports: ["127.0.0.1:8188:80"]
+    volumes: &files
+      - wp:/var/www/html
+      - ../dist/centrifugo-wordpress:/var/www/html/wp-content/plugins/centrifugo-wordpress:ro
+  cli:
+    image: wordpress:cli
+    profiles: [tools]
+    user: "33:33"
+    environment: *wp
+    volumes: *files
+volumes:
+  wp:

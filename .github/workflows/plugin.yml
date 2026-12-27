@@ -1,0 +1,55 @@
+name: Plugin
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: php -l centrifugo-wordpress.php && npm ci && ./package.sh
+      - uses: actions/checkout@v4
+        with:
+          repository: marvinli001/centrifugo
+          ref: 1f8e0ed5dcb180c36ef4317af0afaef0e156f08d
+          path: backend
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: cd backend && CGO_ENABLED=0 go build -trimpath -o /tmp/centrifugo .
+      - run: bash tests/run.sh /tmp/centrifugo
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser
+          path: output/playwright
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: dist/centrifugo-wordpress.zip
+  release:
+    needs: integration
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+      - run: gh release create "$GITHUB_REF_NAME" centrifugo-wordpress.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --notes 'Install centrifugo-wordpress.zip from Plugins → Add New → Upload Plugin.'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
