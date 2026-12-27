@@ -19,12 +19,27 @@ async function login(name, width, height) {
     errors.push(err.message);
     console.error(page.url().split("?")[0], err.stack);
   });
-  await page.goto(
-    site + "/wp-login.php?redirect_to=" + encodeURIComponent(site + "/"),
-  );
+  await page.goto(site + "/wp-login.php");
   await page.fill("#user_login", name);
   await page.fill("#user_pass", process.env.TEST_PASSWORD);
-  await Promise.all([page.waitForURL(site + "/"), page.click("#wp-submit")]);
+  await Promise.all([
+    page.waitForURL("**/wp-admin/**"),
+    page.click("#wp-submit"),
+  ]);
+  if (name === "member") {
+    await page.locator("#your-profile").waitFor({ state: "attached" });
+  }
+  // WordPress registers beforeunload before its jQuery ready callback sets $form.
+  await page.evaluate(
+    () => new Promise((resolve) => window.jQuery(() => resolve(true))),
+  );
+  assert.equal(
+    await page
+      .locator('[data-wp-chat],script[src*="/centrifugo-wordpress/"]')
+      .count(),
+    0,
+  );
+  await page.goto(site + "/");
   await page.getByText("已连接", { exact: true }).waitFor();
   return page;
 }
