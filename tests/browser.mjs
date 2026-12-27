@@ -19,12 +19,14 @@ async function login(name, width, height) {
     errors.push(err.message);
     console.error(page.url().split("?")[0], err.stack);
   });
-  await page.goto(
-    site + "/wp-login.php?redirect_to=" + encodeURIComponent(site + "/"),
-  );
+  await page.goto(site + "/wp-login.php");
   await page.fill("#user_login", name);
   await page.fill("#user_pass", process.env.TEST_PASSWORD);
-  await Promise.all([page.waitForURL(site + "/"), page.click("#wp-submit")]);
+  await Promise.all([
+    page.waitForURL("**/wp-admin/**"),
+    page.click("#wp-submit"),
+  ]);
+  await page.goto(site + "/");
   await page.getByText("已连接", { exact: true }).waitFor();
   return page;
 }
