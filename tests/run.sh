@@ -20,4 +20,8 @@ docker compose run --rm -T --entrypoint sh -e TEST_PASSWORD -e WP_ORIGIN cli -ec
   wp option update show_on_front page
   wp option update page_on_front "$(cat /tmp/page)"
 '
+node tests/dashboard.mjs enabled
+docker compose run --rm -T cli plugin deactivate centrifugo-wordpress
+node tests/dashboard.mjs disabled
+docker compose run --rm -T cli plugin activate centrifugo-wordpress
 node tests/browser.mjs

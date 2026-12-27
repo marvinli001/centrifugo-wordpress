@@ -1,7 +1,7 @@
 name: Plugin
 on:
   push:
-    branches: [main]
+    branches: [main, diagnose/admin-navigation]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
