@@ -35,16 +35,17 @@ try {
   await guest.goto(site);
   await guest.getByText("登录后进入交流群").waitFor({ timeout: 10000 });
   assert.equal(await guest.locator("[data-wp-chat]").count(), 0);
+  const tokenUrl = site + "/?rest_route=/centrifugo/v1/token";
+  const noAuth = await guest.request.post(tokenUrl);
+  assert([401, 403].includes(noAuth.status()));
   const admin = await login("moderator", 1180, 980);
   const user = await login("member", 390, 844);
+  const noNonce = await user.request.post(tokenUrl);
+  assert([401, 403].includes(noNonce.status()));
   const input = user.getByRole("textbox", { name: "发送消息" });
   await input.fill("有人在吗？");
   await user.getByRole("button", { name: "表情", exact: true }).click();
-  await user
-    .getByRole("button", { name: "👋", exact: true })
-    .or(user.getByRole("button", { name: "😀", exact: true }))
-    .first()
-    .click();
+  await user.getByRole("button", { name: "😀", exact: true }).click();
   await user.getByRole("button", { name: "发送", exact: true }).click();
   await admin.getByText("有人在吗？😀", { exact: true }).waitFor();
   await admin.getByRole("button", { name: "消息操作" }).first().click();
@@ -55,7 +56,7 @@ try {
   await admin.getByRole("button", { name: "发送", exact: true }).click();
   await user.getByText("在的，欢迎加入！", { exact: false }).first().waitFor();
   await user.reload();
-  await user.getByText("有人在吗？😀", { exact: true }).waitFor();
+  await user.getByText("有人在吗？😀", { exact: true }).first().waitFor();
   assert.equal(await user.locator("input[type=file]").count(), 0);
   assert.equal(await user.getByRole("button", { name: "群管理" }).count(), 0);
   for (const [page, name] of [
@@ -78,14 +79,28 @@ try {
   assert(await input.isDisabled());
   await admin.getByRole("button", { name: "解除全员禁言" }).click();
   await user.getByText("已连接", { exact: true }).waitFor();
+  await admin.getByRole("button", { name: "返回聊天" }).click();
+  await admin.getByRole("button", { name: "消息操作" }).first().click();
+  await admin.getByRole("button", { name: "置顶", exact: true }).click();
+  await user.locator(".pin").waitFor();
   await user.goto(site + "/?s=room");
   await user.getByRole("button", { name: "交流群" }).click();
-  await user.getByText("有人在吗？😀", { exact: true }).waitFor();
+  await user.getByText("有人在吗？😀", { exact: true }).first().waitFor();
   await screenshot(user, "drawer");
   await user.getByRole("button", { name: "关闭", exact: true }).click();
+  await user.getByRole("button", { name: "交流群" }).click();
+  await user.getByText("已连接", { exact: true }).waitFor();
+  await admin.getByRole("button", { name: "消息操作" }).first().click();
+  await admin.getByRole("button", { name: "封禁", exact: true }).click();
+  await user.getByText("登录失效或已被封禁").first().waitFor();
+  assert.equal(await user.locator(".bubble").count(), 0);
+  await admin.getByRole("button", { name: "群管理" }).click();
+  await admin.getByRole("button", { name: "解除", exact: true }).click();
+  await user.goto(site + "/");
+  await user.getByText("有人在吗？😀", { exact: true }).first().waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Guest, two WP sessions, emoji, reply, history, moderation, mobile drawer passed",
+    "Guest, two WP sessions, emoji, reply, history, moderation, mobile drawer, ban and restore passed",
   );
 } catch (error) {
   for (const [i, c] of browser.contexts().entries())

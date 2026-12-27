@@ -12,31 +12,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: php -l centrifugo-wordpress.php && npm ci && ./package.sh
-      - uses: actions/checkout@v4
-        with:
-          repository: marvinli001/centrifugo
-          ref: 1f8e0ed5dcb180c36ef4317af0afaef0e156f08d
-          path: backend
-          persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-      - run: cd backend && CGO_ENABLED=0 go build -trimpath -o /tmp/centrifugo .
+      - name: Prepare released server and browser fonts
+        run: |
+          archive=centrifugo-linux-amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/marvinli001/centrifugo/releases/download/wp-v0.1.0/$archive" -o "$archive"
+          echo "1a7986b75af2f635859d108eef74a1b713c9e0f71770698de3c6e4df27014cde  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C /tmp centrifugo
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
       - run: bash tests/run.sh /tmp/centrifugo
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser
           path: output/playwright
           retention-days: 3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plugin
           path: dist/centrifugo-wordpress.zip
@@ -47,7 +44,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin
       - run: gh release create "$GITHUB_REF_NAME" centrifugo-wordpress.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --notes 'Install centrifugo-wordpress.zip from Plugins → Add New → Upload Plugin.'
