@@ -61,6 +61,7 @@ try {
   await user.getByRole("button", { name: "😀", exact: true }).click();
   await user.getByRole("button", { name: "发送", exact: true }).click();
   await admin.getByText("有人在吗？😀", { exact: true }).waitFor();
+  const nextSendAt = Date.now() + 2100;
   await admin.getByRole("button", { name: "消息操作" }).first().click();
   await admin.getByRole("button", { name: "回复", exact: true }).click();
   await admin
@@ -114,7 +115,15 @@ try {
   await user.reload();
   await user.getByText("今日还可发送 1 条").waitFor();
   await input.fill("最后一条");
+  // The old-account flood guard is independent of the daily allowance.
+  const gap = nextSendAt - Date.now();
+  if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+  const response = user.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/v1/messages"),
+  );
   await user.getByRole("button", { name: "发送", exact: true }).click();
+  const last = await response;
+  assert.equal(last.status(), 200, (await last.json()).error);
   await user.getByText(/已达今日发言上限/).waitFor();
   assert(await input.isDisabled());
   await restore.click();
