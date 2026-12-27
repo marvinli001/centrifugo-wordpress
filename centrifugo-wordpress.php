@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Centrifugo WordPress
  * Description: A single members-only text and emoji room. Use [centrifugo_chat] or the floating launcher.
- * Version: 0.1.1
+ * Version: 0.2.0
  * Requires PHP: 8.1
  * Requires at least: 6.4
  * License: GPL-2.0-or-later
@@ -122,12 +122,12 @@ function mount( bool $drawer ): string {
         return '';
     }
     $assets = plugin_dir_url( __FILE__ ) . 'dist/';
-    wp_enqueue_script( 'centrifugo-wordpress', $assets . 'chat.js', array(), '0.1.1', true );
+    wp_enqueue_script( 'centrifugo-wordpress', $assets . 'chat.js', array(), '0.2.0', true );
     $data = array(
         'endpoint' => rest_url( 'centrifugo/v1/token' ),
         'nonce'    => wp_create_nonce( 'wp_rest' ),
         'server'   => WP_CHAT_URL,
-        'css'      => $assets . 'chat.css?ver=0.1.1',
+        'css'      => $assets . 'chat.css?ver=0.2.0',
         'drawer'   => $drawer,
     );
     return '<div data-wp-chat="' . esc_attr( wp_json_encode( $data ) ) . '"></div>';

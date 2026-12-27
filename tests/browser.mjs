@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 const site = process.env.WP_ORIGIN;
 const browser = await chromium.launch({
-  channel: "chrome",
+  channel: process.env.PLAYWRIGHT_BROWSERS_PATH ? undefined : "chrome",
   args: ["--no-sandbox"],
 });
 const errors = [];
@@ -87,6 +87,45 @@ try {
     );
   }
   await admin.getByRole("button", { name: "群管理" }).click();
+  const defaultLimit = admin.getByLabel("全群默认上限");
+  await defaultLimit.fill("1");
+  await admin.getByRole("button", { name: "保存默认上限" }).click();
+  await user.getByText(/已达今日发言上限/).waitFor();
+  assert(await input.isDisabled());
+  await admin.getByRole("button", { name: "返回聊天" }).click();
+  await admin.getByRole("button", { name: "消息操作" }).first().click();
+  await admin.getByRole("button", { name: "发言上限", exact: true }).click();
+  assert.equal(await admin.getByLabel("用户 UID").inputValue(), "2");
+  assert.equal(await defaultLimit.inputValue(), "1");
+  await admin.getByLabel("个人每日上限").fill("2");
+  await admin.getByRole("button", { name: "保存个人上限" }).click();
+  await user.getByText("今日还可发送 1 条").waitFor();
+  const restore = admin.getByRole("button", { name: "恢复默认", exact: true });
+  await restore.waitFor();
+  for (const width of [1100, 390, 320]) {
+    await admin.setViewportSize({ width, height: 920 });
+    const panel = admin.locator(".review");
+    assert(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await panel.screenshot({
+      path: "output/playwright/limits-" + width + ".png",
+    });
+  }
+  await admin.setViewportSize({ width: 1180, height: 980 });
+  await user.reload();
+  await user.getByText("今日还可发送 1 条").waitFor();
+  await input.fill("最后一条");
+  await user.getByRole("button", { name: "发送", exact: true }).click();
+  await user.getByText(/已达今日发言上限/).waitFor();
+  assert(await input.isDisabled());
+  await restore.click();
+  await restore.waitFor({ state: "hidden" });
+  await defaultLimit.fill("0");
+  await admin.getByRole("button", { name: "保存默认上限" }).click();
+  await user.getByText(/已达今日发言上限/).waitFor({ state: "hidden" });
+  assert(await input.isEnabled());
+  console.log(
+    "Default, override from message, last send, restore, mobile and unlimited passed",
+  );
   await admin.getByRole("button", { name: "开启全员禁言" }).click();
   await user.getByText(/已连接 · 全员禁言/).waitFor();
   assert(await input.isDisabled());

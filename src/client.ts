@@ -18,11 +18,14 @@ export type Message = {
 };
 export type Room = {
   messages: Message[];
+  quota: { limit: number; used: number; resetIn: number };
   locked: boolean;
   muted: boolean;
   pins: Message[];
 };
 export type Review = {
+  dailyLimit: number;
+  overrides: { user: string; name: string; limit: number; used: number }[];
   reports: Message[];
   users: { user: string; name: string; banned: boolean }[];
 };
@@ -33,6 +36,7 @@ const errors: Record<string, string> = {
   locked: "全员禁言中",
   muted: "你暂时无法发言",
   invalid: "请输入 1 至 500 个字符，最多 13 行",
+  daily_limit: "已达到今日发言上限，北京时间零点重置",
   slow: "发送太快了，请稍后再试",
   missing: "这条消息已失效",
   forbidden: "操作权限不足",
@@ -122,6 +126,8 @@ export class Client {
       const err = await res.json().catch(() => ({}));
       if (res.status === 401 || (res.status === 403 && !err.error))
         return this.reject();
+      if (route === "limits" && err.error === "invalid")
+        throw new Error("请检查用户 UID 和每日上限");
       throw new Error(errors[err.error] || "服务暂时不可用，请重试");
     }
     return res.json();

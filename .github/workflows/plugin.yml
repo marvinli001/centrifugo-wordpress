@@ -21,8 +21,8 @@ jobs:
       - name: Prepare released server and browser fonts
         run: |
           archive=centrifugo-linux-amd64.tar.gz
-          curl -fsSL --retry 3 "https://github.com/marvinli001/centrifugo/releases/download/wp-v0.1.0/$archive" -o "$archive"
-          echo "1a7986b75af2f635859d108eef74a1b713c9e0f71770698de3c6e4df27014cde  $archive" | sha256sum -c -
+          curl -fsSL --retry 3 "https://github.com/marvinli001/centrifugo/releases/download/wp-v0.2.0/$archive" -o "$archive"
+          echo "a4a98456c5ab4ce01bd8660f0b1afbb98967669d9a09eed4070279594300bbd3  $archive" | sha256sum -c -
           tar -xzf "$archive" -C /tmp centrifugo
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji

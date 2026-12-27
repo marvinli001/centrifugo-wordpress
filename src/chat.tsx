@@ -23,6 +23,7 @@ import {
   Trash2,
   VolumeX,
   Ban,
+  Gauge,
 } from "lucide-react";
 import "./arc/foundation.css";
 import { Button } from "./arc/button/button";
@@ -43,6 +44,7 @@ import {
   type Review,
   type Config,
 } from "./client";
+import { Limits, type LimitChange } from "./limits";
 import "./chat.css";
 
 const emoji =
@@ -86,6 +88,7 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
   );
   const [room, setRoom] = useState<Room | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const [target, setTarget] = useState<Pick<Message, "user" | "name">>();
   const [text, setText] = useState("");
   const [quote, setQuote] = useState<Message>();
   const [busy, setBusy] = useState(false);
@@ -99,8 +102,14 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
   const previous = useRef(0);
   const generation = useRef(0);
   const ready = status === "已连接";
+  const quota = room?.quota;
+  const exhausted = quota && quota.limit > 0 && quota.used >= quota.limit;
   const disabled =
-    !ready || !room || room.muted || (!client.admin && room.locked);
+    !ready ||
+    !room ||
+    exhausted ||
+    room.muted ||
+    (!client.admin && room.locked);
   const list = room?.messages ?? [];
   const pin = room?.pins[0];
 
@@ -116,6 +125,10 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
       old && !old.messages.some((m) => m.id === message.id)
         ? {
             ...old,
+            quota:
+              message.user === client.user && old.quota
+                ? { ...old.quota, used: old.quota.used + 1 }
+                : old.quota,
             messages: [...old.messages, message].sort((a, b) => a.id - b.id),
           }
         : old,
@@ -139,7 +152,13 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
         setStatus("已连接");
         for (const msg of pending) receive(msg);
         pending = null;
-        if (data.muted) timer = window.setTimeout(sync, 15000);
+        if (data.muted || data.quota?.limit) {
+          const reset = (data.quota?.resetIn ?? 86400) * 1000;
+          timer = window.setTimeout(
+            sync,
+            data.muted ? Math.min(15000, reset) : reset,
+          );
+        }
       } catch (e) {
         if (!alive || current !== generation.current || !client.user) return;
         setStatus("同步中");
@@ -215,7 +234,21 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
       setOlder(false);
     }
   }
-  async function showReview() {
+  async function saveLimit(change: LimitChange) {
+    try {
+      await client.api("limits", change);
+      setReview(await client.api<Review>("moderation"));
+      setNotice(
+        change.scope === "inherit" ? "已恢复全群默认上限" : "发言上限已保存",
+      );
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    }
+  }
+  async function showReview(member?: Message) {
+    setTarget(member ? { user: member.user, name: member.name } : undefined);
     try {
       setReview(await client.api<Review>("moderation"));
     } catch (e) {
@@ -301,6 +334,10 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
                 <Pin />
                 {pin?.id === m.id ? "取消置顶" : "置顶"}
               </MenuItem>
+              <MenuItem click={() => showReview(m)}>
+                <Gauge />
+                发言上限
+              </MenuItem>
               {m.user !== client.user && (
                 <>
                   <MenuItem click={() => act("mute", m)}>
@@ -353,7 +390,7 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
             variant="ghost"
             iconOnly
             aria-label="群管理"
-            onClick={showReview}
+            onClick={() => showReview()}
           >
             <ShieldCheck />
           </Button>
@@ -377,6 +414,7 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
           >
             {room?.locked ? "解除全员禁言" : "开启全员禁言"}
           </Button>
+          <Limits review={review} target={target} save={saveLimit} />
           <h3>待处理举报 · {review.reports.length}</h3>
           {review.reports.map((m) => (
             <article key={m.id}>
@@ -531,6 +569,13 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
                 </Button>
               </div>
             )}
+            {quota && quota.limit > 0 && (
+              <div className="quota" role="status">
+                {exhausted
+                  ? "已达今日发言上限 · 北京时间零点重置"
+                  : "今日还可发送 " + (quota.limit - quota.used) + " 条"}
+              </div>
+            )}
             <Textarea
               ref={field}
               rows={2}
@@ -541,9 +586,11 @@ function Chat({ config, close }: { config: Config; close?: () => void }) {
               placeholder={
                 room?.muted
                   ? "你被暂时禁言"
-                  : disabled
-                    ? "暂时无法发言"
-                    : "说点什么…"
+                  : exhausted
+                    ? "今天的发言次数已用完"
+                    : disabled
+                      ? "暂时无法发言"
+                      : "说点什么…"
               }
               onChange={(e) =>
                 setText(Array.from(e.target.value).slice(0, 500).join(""))

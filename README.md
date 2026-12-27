@@ -26,3 +26,7 @@ Integrate membership labels through the filter `centrifugo_chat_badge` (string, 
 Use Node 24 and zip. Run `npm ci && ./package.sh`. The installable file is dist/centrifugo-wordpress.zip. With Docker Compose, Chrome, PHP and an absolute path to a built backend, run `bash tests/run.sh /path/to/centrifugo`. The test needs free local ports 8188, 8000 and 5432.
 
 GPL-2.0-or-later. Free [Arc UI v2](https://uiarc.dev/license) registry sources under src/arc use MIT. Adaptations scope foundation and component styles, keep portals inside the shadow root, and render initials only. Third-party notices are included in the distribution.
+
+## Daily message limits
+
+Requires the companion server wp-v0.2.0 or later. Update the server first. Under 群管理 → 每日发言上限 set a default for each account or specify an individual WordPress UID. Open 发言上限 on a message to prefill that UID. A personal rule wins, including 0 for unlimited. 恢复默认 removes the personal rule. All accounts, including administrators, start unlimited. Successful posts count until Beijing midnight, even if revoked. Failed sends do not count. Lowering a limit takes effect immediately without resetting today’s usage.

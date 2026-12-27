@@ -15,6 +15,7 @@ curl -fsSL --retry 30 --retry-all-errors --retry-delay 1 "$WP_ORIGIN/wp-admin/in
 docker compose run --rm -T --entrypoint sh -e TEST_PASSWORD -e WP_ORIGIN cli -ec '
   wp core install --url="$WP_ORIGIN" --title=Community --admin_user=moderator --admin_password="$TEST_PASSWORD" --admin_email=mod@example.org --skip-email
   wp user create member member@example.org --role=subscriber --user_pass="$TEST_PASSWORD" --display_name="小满"
+  wp user update member --user_registered="2020-01-01 00:00:00"
   wp plugin activate centrifugo-wordpress
   wp post create --post_type=page --post_status=publish --post_title=Chat --post_content="[centrifugo_chat]" --porcelain > /tmp/page
   wp option update show_on_front page
